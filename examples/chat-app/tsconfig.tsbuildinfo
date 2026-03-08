@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/hooks/useMediaCall.ts","./src/hooks/usePeerChat.ts","./src/hooks/useStatechart.ts","./src/machines/connection-machine.ts","./src/machines/media-machine.ts","./src/machines/peer-machine.ts"],"version":"5.9.3"}
