@@ -1,6 +1,6 @@
 {
   "name": "nano-statechart",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Lightweight, first-principles statechart engine in TypeScript",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -28,5 +28,13 @@
     "typescript": "^5.4.0",
     "vitest": "^3.0.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/suraj0901/state-machine.git"
+  },
+  "bugs": {
+    "url": "https://github.com/suraj0901/state-machine/issues"
+  },
+  "homepage": "https://github.com/suraj0901/state-machine#readme"
 }
