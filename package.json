@@ -1,6 +1,6 @@
 {
-  "name": "@peerkit/statechart",
-  "version": "0.1.0",
+  "name": "nano-statechart",
+  "version": "0.1.1",
   "description": "Lightweight, first-principles statechart engine in TypeScript",
   "type": "module",
   "main": "./dist/index.cjs",
