@@ -25,8 +25,8 @@ export function updateHistory<S extends string, E extends MachineEvent, Fx, Ctx>
         const parent = def.states[state]?.parent;
         // If we're exiting a state that has a parent, and that parent is a
         // compound state, then record this state as the last active child of that parent.
-        if (parent !== undefined && def.states[parent]?.initial !== undefined) {
-            updated[parent] = state;
+        if (parent !== undefined && def.states[parent as S]?.initial !== undefined) {
+            updated[parent as S] = state;
         }
     }
 

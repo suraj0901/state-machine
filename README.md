@@ -143,28 +143,50 @@ on: {
 
 ### Hierarchy (Nested States)
 
-You can define nested states by using the `parent` and `initial` properties.
+State machines can explode in complexity if you have to redefine standard transitions (like "LOGOUT") on *every single state*.
+
+Hierarchical (nested) states solve this by allowing a parent state to handle shared events seamlessly for all its children. When a parent state is targeted, it automatically delegates to its defined `initial` child state. 
+
+You can define nested states naturally using a recursive `states` object:
 
 ```typescript
-const vehicleMachine = {
-    initial: "Parked",
+type AppState = "LoggedOut" | "LoggedIn" | "LoggedIn.Dashboard" | "LoggedIn.Settings";
+type AppEvent = { type: "LOGIN" } | { type: "LOGOUT" } | { type: "GO_SETTINGS" } | { type: "GO_DASHBOARD" };
+
+const appMachine: MachineDefinition<AppState, AppEvent, string> = {
+    initial: "LoggedOut",
     states: {
-        Parked: { on: { START: { target: "Moving" } } },
-        Moving: {
-            initial: "Cruising",
-            on: { ENGINE_FAIL: { target: "Broken" } } // Applies to all sub-states
+        LoggedOut: {
+            on: { LOGIN: { target: "LoggedIn" } }
         },
-        Cruising: {
-            parent: "Moving",
-            on: { BRAKE: { target: "Braking" } }
-        },
-        Braking: {
-            parent: "Moving",
-        },
-        Broken: { ... }
+        // Parent state:
+        LoggedIn: {
+            initial: "Dashboard", // Automatically enters Dashboard
+            entry: ["welcome:user"],
+            exit: ["goodbye:user"],
+            on: { 
+                // Any child state receiving "LOGOUT" will trigger this transition
+                LOGOUT: { target: "LoggedOut" } 
+            },
+            states: {
+                Dashboard: {
+                    on: { GO_SETTINGS: { target: "LoggedIn.Settings" } }
+                },
+                Settings: {
+                    on: { GO_DASHBOARD: { target: "LoggedIn.Dashboard" } }
+                }
+            }
+        }
     }
 }
 ```
+
+If you evaluate this configuration:
+- Triggering `LOGIN` from `LoggedOut` will execute `welcome:user` and land automatically the `LoggedIn.Dashboard` leaf state.
+- Triggering `GO_SETTINGS` from `LoggedIn.Dashboard` will transition cleanly to `LoggedIn.Settings`.
+- Triggering `LOGOUT` from *either* `LoggedIn.Dashboard` or `LoggedIn.Settings` will bubble up, executing `goodbye:user`, and land safely back at `LoggedOut`.
+
+*Note: Our engine supports both fully nested `states` objects as shown here, as well as flat-map structures referencing a string `parent` property.*
 
 ### History States
 

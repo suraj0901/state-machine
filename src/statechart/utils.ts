@@ -19,7 +19,7 @@ export function getAncestors<S extends string, E extends MachineEvent, Fx, Ctx>(
     let current: S | undefined = state;
     while (current !== undefined) {
         ancestors.push(current);
-        current = def.states[current]?.parent;
+        current = def.states[current]?.parent as S | undefined;
     }
     return ancestors;
 }
@@ -63,7 +63,7 @@ export function resolveToLeaf<S extends string, E extends MachineEvent, Fx, Ctx>
         if (historicChild !== undefined) {
             current = historicChild;
         } else {
-            current = def.states[current].initial!;
+            current = def.states[current]!.initial! as S;
         }
     }
     return current;
@@ -100,7 +100,7 @@ export function getExitPath<S extends string, E extends MachineEvent, Fx, Ctx>(
     let current: S | undefined = source;
     while (current !== undefined && current !== lca) {
         path.push(current);
-        current = def.states[current]?.parent;
+        current = def.states[current]?.parent as S | undefined;
     }
     return path;
 }
@@ -119,8 +119,80 @@ export function getEntryPath<S extends string, E extends MachineEvent, Fx, Ctx>(
     let current: S | undefined = target;
     while (current !== undefined && current !== lca) {
         path.push(current);
-        current = def.states[current]?.parent;
+        current = def.states[current]?.parent as S | undefined;
     }
     // Reverse so we enter outermost first
     return path.reverse();
+}
+
+/**
+ * Symbol used to cache the normalized (flattened) version of a machine map.
+ * This ensures the flattening overhead is only paid once per machine reference.
+ */
+const NORMALIZED = Symbol("NORMALIZED");
+
+export function normalizeMachine<S extends string, E extends MachineEvent, Fx, Ctx>(
+    def: MachineDefinition<S, E, Fx, Ctx>,
+): MachineDefinition<S, E, Fx, Ctx> {
+    // If already normalized, short-circuit
+    if ((def as any)[NORMALIZED]) {
+        return def;
+    }
+
+    const flatStates: Record<string, StateNode<S, E, Fx, Ctx>> = {};
+
+    function flatten(
+        nodeName: string,
+        node: StateNode<S, E, Fx, Ctx>,
+        explicitParent?: string
+    ) {
+        // Deep clone the node to avoid mutating the original definition
+        const clone = { ...node };
+
+        // 1. Resolve parent
+        const parent = clone.parent ?? explicitParent;
+        if (parent !== undefined) {
+            (clone as any).parent = parent; // Cast to bypass readonly
+        }
+
+        // 2. Add to flat map
+        flatStates[nodeName] = clone;
+
+        // 3. Process nested states if they exist
+        if (clone.states) {
+            for (const [childLocalName, childNode] of Object.entries(clone.states)) {
+                if (!childNode) continue;
+                // Construct absolute name if not already prefixed
+                const isPrefixed = childLocalName.startsWith(`${nodeName}.`);
+                const childFullName = isPrefixed ? childLocalName : `${nodeName}.${childLocalName}`;
+                
+                // If the `initial` property uses the short relative name, rewrite it to absolute
+                if (clone.initial === childLocalName) {
+                    (clone as any).initial = childFullName;
+                }
+
+                flatten(childFullName, childNode, nodeName);
+            }
+            // Remove the nested `states` property from the flattened node
+            delete (clone as any).states;
+        }
+    }
+
+    // Flatten all root states
+    for (const [stateName, stateNode] of Object.entries(def.states)) {
+        flatten(stateName, stateNode as StateNode<S, E, Fx, Ctx>);
+    }
+
+    const normalizedDef: MachineDefinition<S, E, Fx, Ctx> = {
+        ...def,
+        states: flatStates as any,
+    };
+
+    // Cache it to avoid repeated work
+    Object.defineProperty(normalizedDef, NORMALIZED, {
+        value: true,
+        enumerable: false, // Don't expose this in keys/logging
+    });
+
+    return normalizedDef;
 }

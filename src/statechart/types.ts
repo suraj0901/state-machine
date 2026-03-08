@@ -36,7 +36,7 @@ export type Transition<
     Fx,
     Ctx,
 > = {
-    readonly target: S;
+    readonly target: S | (string & {});
     readonly guard?: Guard<E, Ctx>;
     readonly effects?: readonly Fx[];
     readonly reduce?: Reduce<E, Ctx>;
@@ -69,12 +69,17 @@ export type StateNode<
     Ctx,
 > = {
     readonly on?: {
-        readonly [K in E["type"]]?: TransitionConfig<S, E, Fx, Ctx>;
+        readonly [K in E["type"]]?: TransitionConfig<S, Extract<E, { type: K }>, Fx, Ctx>;
     };
-    readonly parent?: S;
-    readonly initial?: S;
+    readonly parent?: S | (string & {});
+    readonly initial?: S | (string & {});
     readonly entry?: readonly Fx[];
     readonly exit?: readonly Fx[];
+    readonly states?: {
+        readonly [K in S]?: StateNode<S, E, Fx, Ctx>;
+    } & {
+        readonly [key: string]: StateNode<S, E, Fx, Ctx> | undefined;
+    };
 };
 
 /**
@@ -90,8 +95,10 @@ export type MachineDefinition<
     Fx,
     Ctx = undefined,
 > = {
-    readonly initial: S;
-    readonly states: { readonly [K in S]: StateNode<S, E, Fx, Ctx> };
+    readonly initial: S | (string & {});
+    readonly states: { readonly [K in S]?: StateNode<S, E, Fx, Ctx> } & {
+        readonly [key: string]: StateNode<S, E, Fx, Ctx> | undefined;
+    };
     readonly context: Ctx;
 };
 

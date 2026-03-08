@@ -212,6 +212,61 @@ describe("Phase 2: Hierarchy", () => {
 });
 
 // ============================================================================
+// Phase 2b — Nested Hierarchy (Flattening syntax)
+// ============================================================================
+
+describe("Phase 2b: Nested Hierarchy", () => {
+    type AuthState = "Guest" | "User" | "User.Profile" | "User.Settings";
+    type AuthEvent = { type: "LOGIN" } | { type: "LOGOUT" } | { type: "EDIT_PROFILE" } | { type: "EDIT_SETTINGS" };
+
+    const authMachine: MachineDefinition<AuthState, AuthEvent, string> = {
+        initial: "Guest",
+        context: undefined,
+        states: {
+            Guest: {
+                on: { LOGIN: { target: "User", effects: ["login"] } },
+            },
+            User: {
+                initial: "User.Profile",
+                on: { LOGOUT: { target: "Guest", effects: ["logout"] } },
+                entry: ["enter:User"],
+                exit: ["exit:User"],
+                states: {
+                    Profile: {
+                        on: { EDIT_SETTINGS: { target: "User.Settings" } },
+                        entry: ["enter:Profile"],
+                    },
+                    Settings: {
+                        on: { EDIT_PROFILE: { target: "User.Profile" } },
+                        entry: ["enter:Settings"],
+                    },
+                },
+            },
+        },
+    };
+
+    it("resolves nested compound state to initial child with absolute naming", () => {
+        const result = execute(authMachine, "Guest", { type: "LOGIN" }, undefined);
+        expect(result.next).toBe("User.Profile");
+        expect(result.effects).toEqual(["login", "enter:User", "enter:Profile"]);
+    });
+
+    it("handles sibling transitions within a nested state", () => {
+        const result = execute(authMachine, "User.Profile", { type: "EDIT_SETTINGS" }, undefined);
+        expect(result.next).toBe("User.Settings");
+        // Should not exit and re-enter User
+        expect(result.effects).toEqual(["enter:Settings"]);
+    });
+
+    it("nested states successfully inherit parent transitions", () => {
+        const result = execute(authMachine, "User.Settings", { type: "LOGOUT" }, undefined);
+        expect(result.next).toBe("Guest");
+        // Should exit User
+        expect(result.effects).toEqual(["exit:User", "logout"]);
+    });
+});
+
+// ============================================================================
 // Phase 3 — Context
 // ============================================================================
 
@@ -490,5 +545,61 @@ describe("Phase 6: Serialization", () => {
         expect(state).toBe("Idle");
         expect(context).toEqual({ x: 1 });
         expect(history).toEqual({});
+    });
+});
+
+// ============================================================================
+// Demo — Parent and Child State Machines (Hierarchical States)
+// ============================================================================
+
+describe("Demo: Parent and Child State Machines", () => {
+    type AppState = "LoggedOut" | "LoggedIn" | "LoggedIn.Dashboard" | "LoggedIn.Settings";
+    type AppEvent = { type: "LOGIN" } | { type: "LOGOUT" } | { type: "GO_SETTINGS" } | { type: "GO_DASHBOARD" };
+
+    const appMachine: MachineDefinition<AppState, AppEvent, string> = {
+        initial: "LoggedOut",
+        context: undefined,
+        states: {
+            LoggedOut: {
+                on: { LOGIN: { target: "LoggedIn" } }
+            },
+            // Parent state:
+            LoggedIn: {
+                initial: "LoggedIn.Dashboard", // Automatically enters Dashboard
+                entry: ["welcome:user"],
+                exit: ["goodbye:user"],
+                on: {
+                    // Any child state receiving "LOGOUT" will trigger this transition
+                    LOGOUT: { target: "LoggedOut" }
+                },
+                states: {
+                    Dashboard: {
+                        on: { GO_SETTINGS: { target: "LoggedIn.Settings" } }
+                    },
+                    Settings: {
+                        on: { GO_DASHBOARD: { target: "LoggedIn.Dashboard" } }
+                    }
+                }
+            }
+        }
+    };
+
+    it("supports parent and child (hierarchical) state machines", () => {
+        // Start in LoggedOut
+        expect(getInitialState(appMachine)).toBe("LoggedOut");
+
+        // Transition to Parent (LoggedIn), automatically resolves to Initial Child (Dashboard)
+        const r1 = execute(appMachine, "LoggedOut", { type: "LOGIN" }, undefined);
+        expect(r1.next).toBe("LoggedIn.Dashboard");
+        expect(r1.effects).toContain("welcome:user");
+
+        // Child handles specific events (Dashboard -> Settings)
+        const r2 = execute(appMachine, "LoggedIn.Dashboard", { type: "GO_SETTINGS" }, undefined);
+        expect(r2.next).toBe("LoggedIn.Settings");
+
+        // Parent handles shared events (LOGOUT from within Settings)
+        const r3 = execute(appMachine, "LoggedIn.Settings", { type: "LOGOUT" }, undefined);
+        expect(r3.next).toBe("LoggedOut");
+        expect(r3.effects).toContain("goodbye:user");
     });
 });

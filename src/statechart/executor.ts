@@ -11,7 +11,7 @@ import type {
     TransitionConfig,
     TransitionResult,
 } from "./types.js";
-import { getAncestors, getEntryPath, getExitPath, getLCA, resolveToLeaf } from "./utils.js";
+import { getAncestors, getEntryPath, getExitPath, getLCA, resolveToLeaf, normalizeMachine } from "./utils.js";
 import { resolveHistoryTarget, updateHistory } from "./history.js";
 
 /**
@@ -47,7 +47,7 @@ function findTransition<S extends string, E extends MachineEvent, Fx, Ctx>(
         }
 
         // Walk up the parent chain
-        current = stateNode?.parent;
+        current = stateNode?.parent as S | undefined;
     }
 
     return null;
@@ -64,12 +64,13 @@ function findTransition<S extends string, E extends MachineEvent, Fx, Ctx>(
  * It never performs side effects.
  */
 export function execute<S extends string, E extends MachineEvent, Fx, Ctx>(
-    def: MachineDefinition<S, E, Fx, Ctx>,
+    rawDef: MachineDefinition<S, E, Fx, Ctx>,
     current: S,
     event: E,
     ctx: Ctx,
     history: HistoryMap<S> = {},
 ): TransitionResult<S, Fx, Ctx> {
+    const def = normalizeMachine(rawDef);
     // 1. Find a matching transition (walking parent chain for hierarchy)
     const match = findTransition(def, current, event, ctx);
 
@@ -84,7 +85,7 @@ export function execute<S extends string, E extends MachineEvent, Fx, Ctx>(
     const rawTarget = resolveHistoryTarget<S>(
         transition.target,
         history,
-        (s) => def.states[s]?.initial,
+        (s) => def.states[s]?.initial as S | undefined,
     );
 
     // 3. Resolve compound states to their leaf initial child
@@ -146,7 +147,8 @@ export function execute<S extends string, E extends MachineEvent, Fx, Ctx>(
  * Useful for getting the starting state when first creating a machine.
  */
 export function getInitialState<S extends string, E extends MachineEvent, Fx, Ctx>(
-    def: MachineDefinition<S, E, Fx, Ctx>,
+    rawDef: MachineDefinition<S, E, Fx, Ctx>,
 ): S {
-    return resolveToLeaf(def, def.initial);
+    const def = normalizeMachine(rawDef);
+    return resolveToLeaf(def, def.initial as S);
 }

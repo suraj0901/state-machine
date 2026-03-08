@@ -9,6 +9,7 @@ import type {
     TransitionResult,
 } from "./types.js";
 import { execute, getInitialState } from "./executor.js";
+import { normalizeMachine } from "./utils.js";
 
 /**
  * Listener callback for state changes.
@@ -48,9 +49,10 @@ export interface Service<S extends string, E extends MachineEvent, Fx, Ctx> {
  * @returns a Service instance
  */
 export function createService<S extends string, E extends MachineEvent, Fx, Ctx>(
-    def: MachineDefinition<S, E, Fx, Ctx>,
+    rawDef: MachineDefinition<S, E, Fx, Ctx>,
     effectHandler?: EffectHandler<Fx>,
 ): Service<S, E, Fx, Ctx> {
+    const def = normalizeMachine(rawDef);
     let currentState: S = getInitialState(def);
     let currentCtx: Ctx = def.context;
     let currentHistory: HistoryMap<S> = {};
